@@ -47,7 +47,7 @@ npm run preview
 
 ## Variáveis de ambiente
 
-O arquivo `.env.example` documenta as chaves necessárias para os dois projetos Firebase. O `.env.local` desta migração já foi preparado com as configurações encontradas no site antigo e não deve ser versionado.
+O arquivo `.env.example` documenta as chaves necessárias para os dois projetos Firebase e para o Google Maps (`VITE_GOOGLE_MAPS_API_KEY`, com **Maps JavaScript API** e **Geocoding API** ativadas no Google Cloud). O `.env.local` desta migração já foi preparado com as configurações encontradas no site antigo e não deve ser versionado.
 
 `VITE_REQUIRE_ADMIN_AUTH=false` mantém temporariamente a mesma disponibilidade do sistema antigo e exibe um aviso no painel. Antes de publicar definitivamente:
 

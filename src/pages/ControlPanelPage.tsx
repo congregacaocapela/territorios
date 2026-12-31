@@ -18,13 +18,13 @@ import { ErrorState, LoadingState } from '../components/AsyncState'
 import { Modal } from '../components/Modal'
 import { useControlData } from '../contexts/ControlDataContext'
 import { useToast } from '../contexts/ToastContext'
-import { formatDateBr } from '../lib/territory'
+import { formatDateBr, localIsoDate } from '../lib/territory'
 import type { AssignmentConfig, ControlTerritory, MainState, SundaySelection } from '../types'
 
 const dayOffsets: Record<string, number> = { SEGUNDA: 0, TERÇA: 1, QUARTA: 2, QUINTA: 3, SEXTA: 4 }
 
 function todayInput() {
-  return new Date().toISOString().slice(0, 10)
+  return localIsoDate()
 }
 
 function assignmentStart(value: string, mode: 'weekday' | 'weekend') {
@@ -285,11 +285,12 @@ export function ControlPanelPage() {
 }
 
 function StatusModal({ territory, open, onClose, state, publishers, onToggle, onToggleAll, onPersonal, busy }: { territory?: ControlTerritory; open: boolean; onClose: () => void; state: MainState; publishers: string[]; onToggle: (territory: ControlTerritory, block: string, checked: boolean) => void; onToggleAll: (territory: ControlTerritory, checked: boolean) => void; onPersonal: (territory: ControlTerritory, name: string) => void; busy: boolean }) {
-  const [name, setName] = useState('')
+  const [name, setName] = useState<string | undefined>(undefined)
   if (!territory) return null
   const current = state.status[territory.id] ?? {}
   const personal = state.personalAssignments[territory.id] ?? ''
-  return <Modal title={`Território ${territory.id}`} open={open} onClose={onClose}><div className="block-check-list"><label className="check-row check-row--all"><input type="checkbox" disabled={busy} checked={territory.blocks.length > 0 && territory.blocks.every((block) => current[block])} onChange={(event) => onToggleAll(territory, event.target.checked)} /><span>Selecionar todas as quadras</span></label>{territory.blocks.map((block) => <label className="check-row" key={block}><input type="checkbox" disabled={busy} checked={Boolean(current[block])} onChange={(event) => onToggle(territory, block, event.target.checked)} /><span>Quadra {block}</span>{current[block] && <Check size={17} />}</label>)}</div><div className="personal-box"><p><UserRound size={17} /> Designação pessoal</p><select value={name || personal} onChange={(event) => setName(event.target.value)}><option value="">Sem designação pessoal</option>{publishers.map((publisher) => <option key={publisher}>{publisher}</option>)}</select><button className="button button--secondary button--small" disabled={busy} onClick={() => onPersonal(territory, name || personal)}>Salvar</button>{personal && <button className="text-button text-button--danger" onClick={() => { setName(''); onPersonal(territory, '') }}>Remover designação</button>}</div></Modal>
+  const selectedName = name ?? personal
+  return <Modal title={`Território ${territory.id}`} open={open} onClose={onClose}><div className="block-check-list"><label className="check-row check-row--all"><input type="checkbox" disabled={busy} checked={territory.blocks.length > 0 && territory.blocks.every((block) => current[block])} onChange={(event) => onToggleAll(territory, event.target.checked)} /><span>Selecionar todas as quadras</span></label>{territory.blocks.map((block) => <label className="check-row" key={block}><input type="checkbox" disabled={busy} checked={Boolean(current[block])} onChange={(event) => onToggle(territory, block, event.target.checked)} /><span>Quadra {block}</span>{current[block] && <Check size={17} />}</label>)}</div><div className="personal-box"><p><UserRound size={17} /> Designação pessoal</p><select value={selectedName} onChange={(event) => setName(event.target.value)}><option value="">Sem designação pessoal</option>{publishers.map((publisher) => <option key={publisher}>{publisher}</option>)}</select><button className="button button--secondary button--small" disabled={busy} onClick={() => onPersonal(territory, selectedName)}>Salvar</button>{personal && <button className="text-button text-button--danger" onClick={() => { setName(''); onPersonal(territory, '') }}>Remover designação</button>}</div></Modal>
 }
 
 function SelectionModal({ open, title, territories, selected, onClose, onSave }: { open: boolean; title: string; territories: ControlTerritory[]; selected: Array<number | string>; onClose: () => void; onSave: (ids: Array<number | string>) => void }) {

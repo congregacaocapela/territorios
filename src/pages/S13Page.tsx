@@ -6,10 +6,9 @@ import { ErrorState, LoadingState } from '../components/AsyncState'
 import { Modal } from '../components/Modal'
 import { useControlData } from '../contexts/ControlDataContext'
 import { useToast } from '../contexts/ToastContext'
-import { formatDateBr, normalizeId } from '../lib/territory'
+import { currentServiceYear, formatDateBr, normalizeId } from '../lib/territory'
 
 const maxAssignments = 4
-const serviceYear = 2025
 
 export function S13Page() {
   const data = useControlData()
@@ -20,6 +19,7 @@ export function S13Page() {
   const [start, setStart] = useState('')
   const [end, setEnd] = useState('')
   const [newPublisher, setNewPublisher] = useState('')
+  const [serviceYear, setServiceYear] = useState(() => currentServiceYear())
   const [busy, setBusy] = useState(false)
 
   const ids = useMemo(() => {
@@ -234,7 +234,18 @@ export function S13Page() {
       </section>
 
       <section className="s13-sheet-card">
-        <div className="s13-sheet-title">Ano de Serviço: {serviceYear}</div>
+        <div className="s13-sheet-title">
+          Ano de Serviço:{' '}
+          <input
+            type="number"
+            min="2020"
+            max="2100"
+            aria-label="Ano de Serviço"
+            value={serviceYear}
+            onChange={(event) => setServiceYear(Number(event.target.value) || currentServiceYear())}
+            style={{ width: 86, minHeight: 32, margin: '0 0 0 6px', padding: '2px 8px', display: 'inline-block', fontWeight: 700, textAlign: 'center' }}
+          />
+        </div>
         <div className="s13-sheet-scroll">
           <table className="s13-spreadsheet">
             <thead>

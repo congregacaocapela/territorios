@@ -1,7 +1,7 @@
-import { collection, doc, onSnapshot, setDoc, type DocumentData, type Unsubscribe } from 'firebase/firestore'
+import { FieldPath, collection, doc, onSnapshot, setDoc, updateDoc, type DocumentData, type Unsubscribe } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
 import { ensureTerritoriesSession, territoriesDb } from '../lib/firebase'
-import type { Territory } from '../types'
+import type { Territory, TerritoryMapData } from '../types'
 
 function toTerritory(id: string, data: DocumentData): Territory {
   return {
@@ -93,17 +93,24 @@ export function useTerritory(id?: string) {
   return { territory, loading, error }
 }
 
+export async function saveTerritoryMapData(territoryId: string, mapData: TerritoryMapData) {
+  await ensureTerritoriesSession()
+  const reference = doc(territoriesDb, 'territories', territoryId)
+  try {
+    await updateDoc(reference, new FieldPath('mapData'), mapData)
+  } catch {
+    await setDoc(reference, { mapData }, { merge: true })
+  }
+}
+
 export async function saveStreetMap(territoryId: string, blockName: string, streetName: string, points: Array<{ lat: number; lng: number }>) {
   await ensureTerritoriesSession()
-  await setDoc(
-    doc(territoriesDb, 'territories', territoryId),
-    { mapData: { [blockName]: { [streetName]: points } } },
-    { merge: true },
-  )
+  const reference = doc(territoriesDb, 'territories', territoryId)
+  await updateDoc(reference, new FieldPath('mapData', blockName, streetName), points)
 }
 
 export async function saveGlobalMap(territoryId: string, data: unknown) {
   await ensureTerritoriesSession()
-  await setDoc(doc(territoriesDb, 'territories', territoryId), { mapData: { global: data } }, { merge: true })
+  const reference = doc(territoriesDb, 'territories', territoryId)
+  await updateDoc(reference, new FieldPath('mapData', 'global'), data)
 }
-

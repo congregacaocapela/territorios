@@ -11,10 +11,35 @@ const PortalPage = lazy(() => import('./pages/PortalPage').then((module) => ({ d
 const S13Page = lazy(() => import('./pages/S13Page').then((module) => ({ default: module.S13Page })))
 const TerritoryPage = lazy(() => import('./pages/TerritoryPage').then((module) => ({ default: module.TerritoryPage })))
 
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function buildLegacyTerritoryUrl(territoryId: string, hash: string) {
+  const cleanHash = hash.replace(/^#/, '')
+  if (!cleanHash) return `/territorio/${territoryId}`
+
+  const [rawBlock, rawStreet] = cleanHash.split('&')
+  const search = new URLSearchParams()
+  const block = rawBlock ? safeDecode(rawBlock).trim() : ''
+  const street = rawStreet ? safeDecode(rawStreet).trim() : ''
+  if (block) search.set('quadra', block)
+  if (street) search.set('rua', street)
+
+  const query = search.toString()
+  return query ? `/territorio/${territoryId}?${query}` : `/territorio/${territoryId}`
+}
+
 function LegacyOrNotFound() {
   const location = useLocation()
   const legacyTerritory = location.pathname.match(/\/territorio_(\d+)\.html$/)
-  if (legacyTerritory) return <Navigate replace to={`/territorio/${legacyTerritory[1]}`} />
+  if (legacyTerritory) {
+    return <Navigate replace to={buildLegacyTerritoryUrl(legacyTerritory[1], location.hash)} />
+  }
 
   return <main className="not-found"><MapPinned /><p className="eyebrow">Erro 404</p><h1>Página não encontrada</h1><p>O endereço pode ter mudado na nova versão.</p><a className="button button--primary" href="/">Ir para o início</a></main>
 }

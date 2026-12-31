@@ -33,14 +33,6 @@ export default defineConfig({
             handler: 'NetworkOnly'
           },
           {
-            urlPattern: /^https:\/\/.*\.tile\.openstreetmap\.org\//,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'osm-map-tiles',
-              expiration: { maxEntries: 180, maxAgeSeconds: 60 * 60 * 24 * 14 }
-            }
-          },
-          {
             urlPattern: /\/territories\/territorio\d+\.(?:png|jpg)$/,
             handler: 'CacheFirst',
             options: {

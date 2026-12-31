@@ -11,7 +11,10 @@ import {
   writeBatch,
 } from 'firebase/firestore'
 import { ensureTerritoriesSession, territoriesDb } from './firebase'
-import type { HouseStatus, Territory, TerritoryBlock } from '../types'
+import { cleanDoneFromStatusTree, migrateRenamedMaps, type BlockRenameInfo } from './territory'
+import type { HouseStatus, Territory, TerritoryBlock, TerritoryMapData } from '../types'
+
+export type { BlockRenameInfo }
 
 export async function setHouseStatus(
   territoryId: string,
@@ -23,22 +26,80 @@ export async function setHouseStatus(
   await ensureTerritoriesSession()
   const reference = doc(territoriesDb, 'territories', territoryId)
   const path = new FieldPath('status', blockName, streetName, houseNumber)
+  const legacySegments = streetName.includes('.') ? streetName.split('.') : []
 
   try {
-    await updateDoc(reference, path, status === null ? deleteField() : status)
+    if (legacySegments.length > 1) {
+      const legacyPath = new FieldPath('status', blockName, ...legacySegments, houseNumber)
+      await updateDoc(
+        reference,
+        path,
+        status === null ? deleteField() : status,
+        legacyPath,
+        deleteField(),
+      )
+    } else {
+      await updateDoc(reference, path, status === null ? deleteField() : status)
+    }
   } catch (error) {
-    if (status === null) throw error
-    await setDoc(
-      reference,
-      { status: { [blockName]: { [streetName]: { [houseNumber]: status } } } },
-      { merge: true },
-    )
+    if (status === null) {
+      await updateDoc(reference, path, deleteField())
+      return
+    }
+    try {
+      await updateDoc(reference, path, status)
+    } catch {
+      if (error && status !== null) {
+        await setDoc(
+          reference,
+          { status: { [blockName]: { [streetName]: { [houseNumber]: status } } } },
+          { merge: true },
+        )
+      }
+    }
   }
 }
 
-export async function saveTerritoryCore(id: string, name: string, blocks: TerritoryBlock[]) {
+export async function saveTerritoryCore(
+  id: string,
+  name: string,
+  blocks: TerritoryBlock[],
+  renames?: BlockRenameInfo[],
+) {
   await ensureTerritoriesSession()
-  await setDoc(doc(territoriesDb, 'territories', id), { name, blocks }, { merge: true })
+  const reference = doc(territoriesDb, 'territories', id)
+
+  const hasAnyRename = renames?.some(
+    (item) =>
+      (item.oldName && item.oldName !== item.newName) ||
+      item.streetRenames?.some((street) => street.oldName && street.oldName !== street.newName),
+  )
+
+  if (hasAnyRename && renames) {
+    const snapshot = await getDoc(reference)
+    if (snapshot.exists()) {
+      const data = snapshot.data()
+      const nextStatus = migrateRenamedMaps(
+        (data.status ?? {}) as Record<string, unknown>,
+        renames,
+      ) as Territory['status']
+      const nextMapData = migrateRenamedMaps(
+        (data.mapData ?? {}) as Record<string, unknown>,
+        renames,
+        new Set(['global']),
+      ) as TerritoryMapData
+
+      await updateDoc(reference, {
+        name,
+        blocks,
+        status: nextStatus ?? {},
+        mapData: nextMapData ?? {},
+      })
+      return
+    }
+  }
+
+  await setDoc(reference, { name, blocks }, { merge: true })
 }
 
 export async function createTerritory(id: string, name: string) {
@@ -70,15 +131,10 @@ export async function resetTerritoryProgress(ids: string[]) {
 
   snapshots.forEach((snapshot) => {
     if (!snapshot.exists()) return
-    const status = structuredClone(snapshot.data().status ?? {}) as Territory['status']
-    Object.values(status ?? {}).forEach((streets) => {
-      Object.values(streets).forEach((houses) => {
-        Object.keys(houses).forEach((house) => {
-          if (houses[house] === 'DONE') delete houses[house]
-        })
-      })
-    })
-    batch.set(snapshot.ref, { status: status ?? {} }, { merge: true })
+    const cleanedStatus = cleanDoneFromStatusTree(snapshot.data().status ?? {})
+    // Usa update com FieldPath('status') para substituir o mapa completo de status
+    // (batch.set com merge:true manteria as chaves 'DONE' antigas no Firestore).
+    batch.update(snapshot.ref, new FieldPath('status'), cleanedStatus)
   })
 
   await batch.commit()
@@ -91,4 +147,3 @@ export async function readAllTerritories(): Promise<Territory[]> {
     .map((item) => ({ id: item.id, ...item.data() }) as Territory)
     .sort((a, b) => Number(a.id) - Number(b.id))
 }
-
